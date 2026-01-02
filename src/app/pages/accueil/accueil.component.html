@@ -1,0 +1,306 @@
+<!-- Header -->
+<header class="header">
+    <div class="top-banner">
+        Livraison gratuite à partir de $100
+    </div>
+    
+    <nav class="navbar">
+        <div class="container">
+            <div class="logo">DamelParfumerie</div>
+            
+            <div class="nav-menu" [class.active]="isMobileMenuOpen">
+                <a href="#" class="nav-link">Accueil <span class="dropdown-icon">▾</span></a>
+                <a href="#" class="nav-link">Collections <span class="dropdown-icon">▾</span></a>
+                <a href="#" class="nav-link">Homme <span class="dropdown-icon">▾</span></a>
+                <a href="#" class="nav-link">Femme <span class="dropdown-icon">▾</span></a>
+                <a href="#" class="nav-link">Shop <span class="dropdown-icon">▾</span></a>
+            </div>
+            
+            <div class="nav-right">
+                <div class="search-box">
+                    <input type="text" placeholder="search product" class="search-input" [(ngModel)]="searchQuery">
+                    <button class="search-btn" (click)="onSearch()">🔍</button>
+                </div>
+                
+                <div class="nav-icons">
+                    <select class="currency-select" [(ngModel)]="selectedCurrency">
+                        <option value="GBP">FCFA</option>
+                        <option value="USD">USD</option>
+                        <option value="EUR">EUR</option>
+                        <option value="GBP">GBP</option>
+                    </select>
+                    
+                    <select class="language-select" [(ngModel)]="selectedLanguage">
+                        <option value="en">English</option>
+                        <option value="fr">Français</option>
+                        <option value="es">Español</option>
+                    </select>
+                    
+                    <button class="icon-btn wishlist-btn" (click)="toggleWishlist()">
+                        {{ isWishlistActive ? '♥' : '♡' }}
+                    </button>
+                    <button class="icon-btn cart-btn" (click)="openCart()">
+                        🛒
+                        <span class="badge" *ngIf="cartItemsCount > 0">{{ cartItemsCount }}</span>
+                    </button>
+                    <button class="icon-btn user-btn" (click)="openUserMenu()">👤</button>
+                </div>
+                
+                <button class="mobile-menu-btn" (click)="toggleMobileMenu()">☰</button>
+            </div>
+        </div>
+    </nav>
+</header>
+
+<!-- Hero Section -->
+<section class="hero">
+    <div class="container hero-container">
+        <div class="hero-content">
+            <h1 class="hero-title" [innerHTML]="slides[currentSlide].title"></h1>
+            <p class="hero-subtitle">{{ slides[currentSlide].subtitle }}</p>
+            <button class="cta-button" (click)="onShopNow()">Acheter maintenant</button>
+        </div>
+        <div class="hero-image">
+            <img [src]="'images/'+slides[currentSlide].image" [alt]="slides[currentSlide].title">
+        </div>
+    </div>
+    <div class="hero-dots">
+        <span 
+            *ngFor="let slide of slides; let i = index" 
+            class="dot" 
+            [class.active]="i === currentSlide"
+            (click)="goToSlide(i)">
+        </span>
+    </div>
+</section>
+
+<!-- Featured Products -->
+<section class="featured-products">
+    <div class="container">
+        <h2 class="section-title">Produits en vedette</h2>
+        
+        <div class="product-tabs">
+            <button 
+                *ngFor="let tab of productTabs" 
+                class="tab-btn" 
+                [class.active]="activeTab === tab.value"
+                (click)="selectTab(tab.value)">
+                {{ tab.label }}
+            </button>
+        </div>
+        
+       <div class="products-grid">
+    <div *ngFor="let product of filteredProducts" class="product-card">
+        <span *ngIf="product.discount" class="badge-sale">-{{ product.discount }}%</span>
+        
+        <!-- Actions au survol -->
+        <div class="product-actions">
+            <button 
+                class="action-btn wishlist-action" 
+                [class.active]="isInWishlist(product.id)"
+                (click)="toggleProductWishlist($event, product)"
+                [attr.aria-label]="'Add ' + product.name + ' to wishlist'">
+                <span class="icon">{{ isInWishlist(product.id) ? '♥' : '♡' }}</span>
+                <span class="tooltip">{{ isInWishlist(product.id) ? 'Remove from wishlist' : 'Add to wishlist' }}</span>
+            </button>
+            
+            <button 
+                class="action-btn quick-view-action"
+                (click)="quickView($event, product)"
+                [attr.aria-label]="'Quick view ' + product.name">
+                <span class="icon">👁</span>
+                <span class="tooltip">Quick view</span>
+            </button>
+        </div>
+        
+        <div class="product-image" (click)="viewProduct(product)">
+            <img [src]="'images/' + product.image" [alt]="product.name">
+        </div>
+        
+        <h3 class="product-name" (click)="viewProduct(product)">{{ product.name }}</h3>
+        
+        <div *ngIf="product.rating" class="product-rating">
+            <span *ngFor="let star of [1,2,3,4,5]">★</span>
+        </div>
+        
+        <p class="product-price">
+            <span *ngIf="product.oldPrice" class="price-old">\${{ product.oldPrice | number:'1.2-2' }}</span>
+            <span [class.price-new]="product.discount">\${{ product.price | number:'1.2-2' }}</span>
+        </p>
+        
+        <button 
+            class="add-to-cart-btn"
+            (click)="addToCart($event, product)"
+            [disabled]="isAddingToCart(product.id)">
+            <span class="cart-icon">🛒</span>
+            <span class="btn-text">{{ isAddingToCart(product.id) ? 'Adding...' : 'Add to Cart' }}</span>
+        </button>
+    </div>
+</div>
+<!-- Modal Quick View -->
+<div class="modal-overlay" *ngIf="selectedProduct" (click)="closeQuickView()">
+    <div class="modal-content" (click)="$event.stopPropagation()">
+        <button class="modal-close" (click)="closeQuickView()" aria-label="Close modal">×</button>
+        
+        <div class="modal-body">
+            <!-- Galerie d'images -->
+            <div class="modal-gallery">
+                <div class="main-image">
+                    <img [src]="'images/' + selectedProduct.image" [alt]="selectedProduct.name">
+                </div>
+                
+                <!-- Badge de réduction si applicable -->
+                <span *ngIf="selectedProduct.discount" class="modal-badge-sale">
+                    -{{ selectedProduct.discount }}% OFF
+                </span>
+            </div>
+            
+            <!-- Informations produit -->
+            <div class="modal-info">
+                <div class="modal-header">
+                    <h2 class="modal-title">{{ selectedProduct.name }}</h2>
+                    
+                    <!-- Rating -->
+                    <div class="modal-rating" *ngIf="selectedProduct.rating">
+                        <div class="stars">
+                            <span *ngFor="let star of [1,2,3,4,5]" class="star">★</span>
+                        </div>
+                        <span class="rating-text">(24 reviews)</span>
+                    </div>
+                </div>
+                
+                <!-- Prix -->
+                <div class="modal-price">
+                    <span *ngIf="selectedProduct.oldPrice" class="modal-price-old">
+                        \${{ selectedProduct.oldPrice | number:'1.2-2' }}
+                    </span>
+                    <span class="modal-price-current" [class.discounted]="selectedProduct.discount">
+                        \${{ selectedProduct.price | number:'1.2-2' }}
+                    </span>
+                    <span *ngIf="selectedProduct.discount" class="savings">
+                        Save \${{ (selectedProduct.oldPrice! - selectedProduct.price) | number:'1.2-2' }}
+                    </span>
+                </div>
+                
+                <!-- Description -->
+                <div class="modal-description">
+                    <p>{{ getProductDescription(selectedProduct) }}</p>
+                </div>
+                
+                <!-- Disponibilité -->
+                <div class="availability">
+                    <span class="availability-badge in-stock">
+                        <span class="dot">●</span> In Stock
+                    </span>
+                    <span class="sku">SKU: {{ selectedProduct.id }}{{ selectedProduct.category.toUpperCase() }}</span>
+                </div>
+                
+                <!-- Quantité et actions -->
+                <div class="modal-actions">
+                    <div class="quantity-selector">
+                        <button 
+                            class="qty-btn" 
+                            (click)="decreaseQuantity()"
+                            [disabled]="modalQuantity <= 1">
+                            -
+                        </button>
+                        <input 
+                            type="number" 
+                            class="qty-input" 
+                            [(ngModel)]="modalQuantity" 
+                            min="1" 
+                            max="10">
+                        <button 
+                            class="qty-btn" 
+                            (click)="increaseQuantity()"
+                            [disabled]="modalQuantity >= 10">
+                            +
+                        </button>
+                    </div>
+                    
+                    <button 
+                        class="modal-add-cart-btn"
+                        (click)="addToCartFromModal()"
+                        [disabled]="isAddingToCart(selectedProduct.id)">
+                        <span class="cart-icon">🛒</span>
+                        <span>{{ isAddingToCart(selectedProduct.id) ? 'Adding...' : 'Ajouter au panier' }}</span>
+                    </button>
+                    
+                    <button 
+                        class="modal-wishlist-btn"
+                        [class.active]="isInWishlist(selectedProduct.id)"
+                        (click)="toggleProductWishlistFromModal()">
+                        {{ isInWishlist(selectedProduct.id) ? '♥' : '♡' }}
+                    </button>
+                </div>
+                
+                <!-- Informations supplémentaires -->
+                <div class="modal-extra-info">
+                    <div class="info-item">
+                        <span class="info-icon">🚚</span>
+                        <span class="info-text">Free shipping on orders over $100</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-icon">↩️</span>
+                        <span class="info-text">30-day return policy</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-icon">🔒</span>
+                        <span class="info-text">Secure payment guaranteed</span>
+                    </div>
+                </div>
+                
+                <!-- Catégorie et partage -->
+                <div class="modal-footer">
+                    <div class="category-tag">
+                        Category: <span class="tag">{{ selectedProduct.category | titlecase }}</span>
+                    </div>
+                    
+                    <div class="share-buttons">
+                        <span class="share-label">Share:</span>
+                        <button class="share-btn" (click)="shareProduct('facebook')" aria-label="Share on Facebook">f</button>
+                        <button class="share-btn" (click)="shareProduct('twitter')" aria-label="Share on Twitter">🐦</button>
+                        <button class="share-btn" (click)="shareProduct('pinterest')" aria-label="Share on Pinterest">P</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+    </div>
+</section>
+
+<!-- Newsletter -->
+<section class="newsletter">
+    <div class="container">
+        <h2 class="newsletter-title">Newsletter</h2>
+        <p class="newsletter-subtitle">Subscribe our Newsletter and get discount 25% off</p>
+        <p class="newsletter-url">www.DownloadNewThemes.com</p>
+        
+        <form class="newsletter-form" (ngSubmit)="onNewsletterSubmit()">
+            <input 
+                type="email" 
+                placeholder="Your email address" 
+                class="newsletter-input"
+                [(ngModel)]="newsletterEmail"
+                name="email"
+                required>
+            <button type="submit" class="newsletter-btn">SUBSCRIBE</button>
+        </form>
+    </div>
+</section>
+
+<!-- Footer -->
+<footer class="footer">
+    <div class="social-links">
+        <a href="#" class="social-icon" *ngFor="let social of socialLinks" [attr.aria-label]="social.name">
+            {{ social.icon }}
+        </a>
+    </div>
+    
+    <div class="footer-links">
+        <a href="#" *ngFor="let link of footerLinks">{{ link }}</a>
+    </div>
+    
+    <p class="copyright">Copyright © 2016 by Cleversoft. All Rights Reserved.</p>
+</footer>

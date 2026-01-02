@@ -1,0 +1,290 @@
+<!-- Header -->
+<header class="header">
+    <div class="top-banner">
+        Livraison gratuite à partir de $100
+    </div>
+    
+    <nav class="navbar">
+        <div class="container">
+            <div class="logo" routerLink="/">DamelParfumerie</div>
+            
+            <div class="nav-menu" [class.active]="isMobileMenuOpen">
+                <a href="#" class="nav-link">Accueil <span class="dropdown-icon">▾</span></a>
+                <a href="#" class="nav-link">Collections <span class="dropdown-icon">▾</span></a>
+                <a href="#" class="nav-link">Femme <span class="dropdown-icon">▾</span></a>
+                <a href="#" class="nav-link">Homme <span class="dropdown-icon">▾</span></a>
+                <a href="#" class="nav-link">Shop <span class="dropdown-icon">▾</span></a>
+                
+            </div>
+            
+            <div class="nav-right">
+                <div class="search-box">
+                    <input type="text" placeholder="search product" class="search-input">
+                    <button class="search-btn">🔍</button>
+                </div>
+                
+                <div class="nav-icons">
+                    <select class="currency-select">
+                        <option>USD</option>
+                        <option>EUR</option>
+                        <option>GBP</option>
+                    </select>
+                    
+                    <button class="icon-btn wishlist-btn">♡</button>
+                    <button class="icon-btn cart-btn">
+                        🛒
+                        <span class="badge" *ngIf="getTotalItems() > 0">{{ getTotalItems() }}</span>
+                    </button>
+                    <button class="icon-btn user-btn">👤</button>
+                </div>
+                
+                <button class="mobile-menu-btn" (click)="toggleMobileMenu()">☰</button>
+            </div>
+        </div>
+    </nav>
+</header>
+
+<!-- Breadcrumb -->
+<div class="breadcrumb">
+    <div class="container">
+        <a routerLink="/" class="breadcrumb-link">Accueil</a>
+        <span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current">Panier</span>
+    </div>
+</div>
+
+<!-- Cart Content -->
+<section class="cart-section">
+    <div class="container">
+        <h1 class="page-title">Panier</h1>
+        
+        <!-- Cart vide -->
+        <div *ngIf="cartItems.length === 0" class="empty-cart">
+            <div class="empty-cart-icon">🛒</div>
+            <h2 class="empty-cart-title">Your cart is empty</h2>
+            <p class="empty-cart-text">Looks like you haven't added anything to your cart yet</p>
+            <button class="continue-shopping-btn" routerLink="/">Continue Shopping</button>
+        </div>
+        
+        <!-- Cart avec produits -->
+        <div *ngIf="cartItems.length > 0" class="cart-content">
+            <div class="cart-main">
+                <!-- Table des produits -->
+                <div class="cart-table">
+                    <div class="cart-table-header">
+                        <div class="header-product">Produit</div>
+                        <div class="header-price">Prix</div>
+                        <div class="header-quantity">Quantité</div>
+                        <div class="header-total">Total</div>
+                        <div class="header-remove"></div>
+                    </div>
+                    
+                    <!-- Items du panier -->
+                    <div class="cart-item" *ngFor="let item of cartItems">
+                        <div class="item-product">
+                            <div class="item-image">
+                                <img [src]="'images/' + item.product.image" [alt]="item.product.name">
+                            </div>
+                            <div class="item-details">
+                                <h3 class="item-name">{{ item.product.name }}</h3>
+                                <p class="item-category">Categorie: {{ item.product.category | titlecase }}</p>
+                                <span *ngIf="item.product.discount" class="item-discount">
+                                    -{{ item.product.discount }}% OFF
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <div class="item-price">
+                            <span *ngIf="item.product.oldPrice" class="old-price">
+                                \${{ item.product.oldPrice | number:'1.2-2' }}
+                            </span>
+                            <span class="current-price">\${{ item.product.price | number:'1.2-2' }}</span>
+                        </div>
+                        
+                        <div class="item-quantity">
+                            <div class="quantity-selector">
+                                <button 
+                                    class="qty-btn" 
+                                    (click)="decreaseQuantity(item)"
+                                    [disabled]="item.quantity <= 1">
+                                    -
+                                </button>
+                                <input 
+                                    type="number" 
+                                    class="qty-input" 
+                                    [(ngModel)]="item.quantity"
+                                    (change)="updateQuantity(item)"
+                                    min="1" 
+                                    max="10">
+                                <button 
+                                    class="qty-btn" 
+                                    (click)="increaseQuantity(item)"
+                                    [disabled]="item.quantity >= 10">
+                                    +
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="item-total">
+                            \${{ getItemTotal(item) | number:'1.2-2' }}
+                        </div>
+                        
+                        <div class="item-remove">
+                            <button 
+                                class="remove-btn" 
+                                (click)="removeItem(item)"
+                                aria-label="Remove item">
+                                ×
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Actions du panier -->
+                <div class="cart-actions">
+                    <div class="coupon-section">
+                        <input 
+                            type="text" 
+                            class="coupon-input" 
+                            placeholder="Coupon code"
+                            [(ngModel)]="couponCode">
+                        <button class="apply-coupon-btn" (click)="applyCoupon()">Appliquer</button>
+                    </div>
+                    
+                    <div class="cart-buttons">
+                        <button class="continue-shopping-btn" routerLink="/">
+                            ← Continue Shopping
+                        </button>
+                        <button class="update-cart-btn" (click)="updateCart()">
+                            Modifier
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Cart Summary -->
+            <div class="cart-sidebar">
+                <div class="cart-summary">
+                    <h2 class="summary-title">Cart Summary</h2>
+                    
+                    <div class="summary-row">
+                        <span class="summary-label">Subtotal</span>
+                        <span class="summary-value">\${{ getSubtotal() | number:'1.2-2' }}</span>
+                    </div>
+                    
+                    <div class="summary-row" *ngIf="discountAmount > 0">
+                        <span class="summary-label discount-label">
+                            Discount
+                            <span class="discount-code">({{ appliedCoupon }})</span>
+                        </span>
+                        <span class="summary-value discount-value">
+                            -\${{ discountAmount | number:'1.2-2' }}
+                        </span>
+                    </div>
+                    
+                    <div class="shipping-options">
+                        <h3 class="shipping-title">Shipping</h3>
+                        
+                        <label class="shipping-option">
+                            <input 
+                                type="radio" 
+                                name="shipping" 
+                                value="free"
+                                [(ngModel)]="selectedShipping"
+                                (change)="updateShipping()">
+                            <span class="option-text">
+                                <span class="option-name">Livraison gratuite</span>
+                                <span class="option-price">$0.00</span>
+                            </span>
+                        </label>
+                        
+                        <label class="shipping-option">
+                            <input 
+                                type="radio" 
+                                name="shipping" 
+                                value="standard"
+                                [(ngModel)]="selectedShipping"
+                                (change)="updateShipping()">
+                            <span class="option-text">
+                                <span class="option-name">Livraison standard</span>
+                                <span class="option-price">$15.00</span>
+                            </span>
+                        </label>
+                        
+                        <label class="shipping-option">
+                            <input 
+                                type="radio" 
+                                name="shipping" 
+                                value="express"
+                                [(ngModel)]="selectedShipping"
+                                (change)="updateShipping()">
+                            <span class="option-text">
+                                <span class="option-name">Livraison express</span>
+                                <span class="option-price">$30.00</span>
+                            </span>
+                        </label>
+                    </div>
+                    
+                    <div class="summary-row shipping-row">
+                        <span class="summary-label">Shipping Cost</span>
+                        <span class="summary-value">\${{ shippingCost}}</span>
+                    </div>
+                    
+                    <div class="summary-row tax-row">
+                        <span class="summary-label">Tax (10%)</span>
+                        <span class="summary-value">\${{ getTax()}}</span>
+                    </div>
+                    
+                    <div class="summary-divider"></div>
+                    
+                    <div class="summary-row total-row">
+                        <span class="summary-label">Total</span>
+                        <span class="summary-value total-value">\${{ getTotal() }}</span>
+                    </div>
+                    
+                    <button class="checkout-btn" (click)="proceedToCheckout()">
+                        Passer la commande
+                    </button>
+                    
+                    <div class="payment-methods">
+                        <p class="payment-text">We accept:</p>
+                        <div class="payment-icons">
+                            <span class="payment-icon">💳</span>
+                            <span class="payment-icon">💰</span>
+                            <span class="payment-icon">🔒</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Promo Banner -->
+                <div class="promo-banner">
+                    <div class="promo-icon">🎁</div>
+                    <div class="promo-content">
+                        <h3 class="promo-title">Special Offer!</h3>
+                        <p class="promo-text">Get 25% off on your next order. Subscribe to our newsletter!</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Footer -->
+<footer class="footer">
+    <div class="social-links">
+        <a href="#" class="social-icon">f</a>
+        <a href="#" class="social-icon">🐦</a>
+        <a href="#" class="social-icon">g+</a>
+        <a href="#" class="social-icon">📷</a>
+        <a href="#" class="social-icon">▶</a>
+    </div>
+    
+    <div class="footer-links">
+        <a href="#">Term of Uses</a>
+        <a href="#">Privacy</a>
+        <a href="#">Shipping</a>
+        <a href="#">Policy</a>
+    </div>
+    
+    <p class="copyright">Copyright © 2016 by Cleversoft. All Rights Reserved.</p>
+</footer>
