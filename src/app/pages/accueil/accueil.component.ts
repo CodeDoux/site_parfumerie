@@ -2,6 +2,12 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterModule } from '@angular/router';
+import { PanierService } from '../../services/panier.service';
+import { PromotionService } from '../../services/promotion.service';
+import { Subject, takeUntil } from 'rxjs';
+import { Produit } from '../../models/produit';
+import { ToastService } from '../../services/toast.service';
+import { ProduitService } from '../../services/produit.service';
 
 interface Slide {
   title: string;
@@ -33,21 +39,22 @@ interface SocialLink {
 
 @Component({
   selector: 'app-accueil',
-  imports: [
-     CommonModule,
-  FormsModule,
-  RouterModule  
-  ],
+ imports: [CommonModule, FormsModule, RouterModule],
   templateUrl: './accueil.component.html',
   styleUrls: ['./accueil.component.css']
 })
 export class AccueilComponent implements OnInit, OnDestroy {
-  selectedProduct: Product | null = null;
+  selectedProduct: Produit | null = null;
 modalQuantity: number = 1;
   wishlistItems: Set<number> = new Set();
   addingToCartItems: Set<number> = new Set();
   // Mobile menu
   isMobileMenuOpen = false;
+
+  // ─── Produits ───
+  products: Produit[] = [];
+  isLoadingProducts = false;
+  errorProducts     = false;
 
   // Search
   searchQuery = '';
@@ -94,100 +101,32 @@ modalQuantity: number = 1;
     { label: 'Coffrets avantage & cadeaux', value: 'gifts' }
   ];
 
+  constructor(
+    private produitService: ProduitService,
+    private panierService:  PanierService,
+    private router:         Router,
+    private toastService: ToastService,
+    private promotionService: PromotionService,
+  ) {}
+
   // Products
-  products: Product[] = [
-    {
-      id: 1,
-      name: '58 Original Axiotes',
-      price: 360.00,
-      image: 'produit4.jpg',
-      category: 'men'
-    },
-    {
-      id: 2,
-      name: 'Bright Crystal',
-      price: 235.00,
-      image: 'produit5.jpg',
-      category: 'women'
-    },
-    {
-      id: 3,
-      name: 'CHANCE EAU TENDRE',
-      price: 340.00,
-      image: 'produit6.jpg',
-      category: 'women',
-      rating: true
-    },
-    {
-      id: 4,
-      name: 'COCO MADEMOISELLE Eau De Parfum',
-      price: 256.00,
-      image: 'produit7.jpg',
-      category: 'women'
-    },
-    {
-      id: 5,
-      name: 'Flowerbomb',
-      price: 400.00,
-      oldPrice: 500.00,
-      discount: 20,
-      image: 'produit8.jpg',
-      category: 'women'
-    },
-    {
-      id: 6,
-      name: 'I\'RACHE Eau De Toilette',
-      price: 363.00,
-      image: 'produit9.jpg',
-      category: 'women'
-    },
-    {
-      id: 7,
-      name: 'J\'adore Eau De Parfum',
-      price: 563.00,
-      image: 'produit10.jpg',
-      category: 'women'
-    },
-    {
-      id: 8,
-      name: 'La Vie Est Belle',
-      price: 354.00,
-      image: 'produit11.jpg',
-      category: 'women'
-    },
-    {
-      id: 9,
-      name: 'Nirvana Bourbon',
-      price: 123.00,
-      oldPrice: 200.00,
-      discount: 38,
-      image: 'produit12.jpg',
-      category: 'women'
-    },
-    {
-      id: 10,
-      name: 'Soleil Blanc',
-      price: 354.00,
-      oldPrice: 600.00,
-      discount: 41,
-      image: 'produit13.jpg',
-      category: 'women'
-    },
-    {
-      id: 11,
-      name: 'Tobacco Vanille',
-      price: 325.00,
-      image: 'produit14.jpg',
-      category: 'men'
-    },
-    {
-      id: 12,
-      name: 'Yves Saint Laurent',
-      price: 635.00,
-      image: 'produit15.jpg',
-      category: 'men'
-    }
-  ];
+ loadProducts(): void {
+    this.isLoadingProducts = true;
+    this.errorProducts     = false;
+
+    this.produitService.getProduits({ per_page: 12 })
+      .subscribe({
+        next: (res: any) => {
+          this.products          = Array.isArray(res) ? res : (res?.data ?? []);
+          this.isLoadingProducts = false;
+        },
+        error: (err) => {
+          console.error('Erreur chargement produits :', err);
+          this.isLoadingProducts = false;
+          this.errorProducts     = true;
+        }
+      });
+  }
 
   // Social Links
   socialLinks: SocialLink[] = [
@@ -206,7 +145,6 @@ modalQuantity: number = 1;
     'Policy'
   ];
 
-  constructor(private router: Router) { }
 
   ngOnInit(): void {
     this.startCarousel();
@@ -280,16 +218,20 @@ modalQuantity: number = 1;
     console.log('Selected tab:', tab);
   }
 
-  get filteredProducts(): Product[] {
+  get filteredProducts(): Produit[] {
     if (this.activeTab === 'gifts') {
-      return this.products.filter(p => p.discount);
+      return this.products.filter(p => p.prixPromo);
     }
-    return this.products.filter(p => p.category === this.activeTab);
+    return this.products.filter(p => p.categorie?.nom === this.activeTab);
   }
 
+  getReduction(product: Produit): number {
+    if (!product.prixPromo) return 0;
+    return Math.round((1 - product.prixPromo / product.prix) * 100);
+  }
   // Product Actions
-  viewProduct(product: Product): void {
-    console.log('Viewing product:', product.name);
+  viewProduct(produit: Produit): void {
+    console.log('Viewing product:', produit.nom);
     // Navigate to product detail page
   }
 
@@ -314,15 +256,15 @@ isInWishlist(productId: number): boolean {
     return this.wishlistItems.has(productId);
 }
 
-toggleProductWishlist(event: Event, product: Product): void {
+toggleProductWishlist(event: Event, produit: Produit): void {
     event.stopPropagation();
     
-    if (this.wishlistItems.has(product.id)) {
-        this.wishlistItems.delete(product.id);
-        console.log('Removed from wishlist:', product.name);
+    if (this.wishlistItems.has(produit.id!)) {
+        this.wishlistItems.delete(produit.id!);
+        console.log('Removed from wishlist:', produit.nom);
     } else {
-        this.wishlistItems.add(product.id);
-        console.log('Added to wishlist:', product.name);
+        this.wishlistItems.add(produit.id!);
+        console.log('Added to wishlist:', produit.nom);
     }
 }
 
@@ -331,27 +273,16 @@ isAddingToCart(productId: number): boolean {
     return this.addingToCartItems.has(productId);
 }
 
-addToCart(event: Event, product: Product): void {
-    event.stopPropagation();
-    
-    // Simuler l'ajout au panier avec délai
-    this.addingToCartItems.add(product.id);
-    
-    setTimeout(() => {
-        this.addingToCartItems.delete(product.id);
-        this.cartItemsCount++;
-        console.log('Added to cart:', product.name);
-        
-        // Afficher une notification (optionnel)
-        // this.showNotification('Product added to cart!');
-    }, 1000);
-}
-
+addToCart(product: Produit): void {
+    if (product.statut === 'EN_RUPTURE') return;
+    this.panierService.ajouterProduit(product);
+    this.toastService.show(`✓ ${product.nom} ajouté au panier`);
+  }
 
 // Ouvrir le modal Quick View
-quickView(event: Event, product: Product): void {
+quickView(event: Event, produit: Produit): void {
     event.stopPropagation();
-    this.selectedProduct = product;
+    this.selectedProduct = produit;
     this.modalQuantity = 1;
     document.body.style.overflow = 'hidden'; // Empêcher le scroll du body
 }
@@ -380,12 +311,12 @@ decreaseQuantity(): void {
 // Ajouter au panier depuis le modal
 addToCartFromModal(): void {
     if (this.selectedProduct) {
-        this.addingToCartItems.add(this.selectedProduct.id);
+        this.addingToCartItems.add(this.selectedProduct.id!);
         
         setTimeout(() => {
-            this.addingToCartItems.delete(this.selectedProduct!.id);
+            this.addingToCartItems.delete(this.selectedProduct!.id!);
             this.cartItemsCount += this.modalQuantity;
-            console.log(`Added ${this.modalQuantity}x ${this.selectedProduct!.name} to cart`);
+            console.log(`Added ${this.modalQuantity}x ${this.selectedProduct!.nom} to cart`);
             
             // Fermer le modal après l'ajout
             this.closeQuickView();
@@ -402,8 +333,8 @@ toggleProductWishlistFromModal(): void {
 }
 
 // Description du produit (à personnaliser)
-getProductDescription(product: Product): string {
-    return `Experience the captivating scent of ${product.name}. This ${product.category}'s fragrance combines sophisticated notes to create an unforgettable signature. Perfect for any occasion, this premium perfume offers long-lasting wear and an elegant aroma that turns heads.`;
+getProductDescription(produit: Produit): string {
+    return `Experience the captivating scent of ${produit.nom}. This ${produit.categorie?.nom}'s fragrance combines sophisticated notes to create an unforgettable signature. Perfect for any occasion, this premium perfume offers long-lasting wear and an elegant aroma that turns heads.`;
 }
 
 // Partager le produit
@@ -411,7 +342,7 @@ shareProduct(platform: string): void {
     console.log(`Sharing product on ${platform}`);
     // Implémenter la logique de partage selon la plateforme
     const url = window.location.href;
-    const text = `Check out ${this.selectedProduct?.name}!`;
+    const text = `Check out ${this.selectedProduct?.nom}!`;
     
     switch(platform) {
         case 'facebook':

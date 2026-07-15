@@ -1,0 +1,303 @@
+
+
+<!-- ═══════════════ TITRE DE PAGE ═══════════════ -->
+<section class="featured-products">
+  <div class="container">
+    <h1 class="section-title">Nos Produits</h1>
+
+    <!-- ═══════════════ BARRE DE FILTRES ═══════════════ -->
+    <div class="filters-bar">
+      <button class="filters-toggle-btn" (click)="toggleFiltersPanel()">
+        ⚙️ Filtres
+        <span class="filters-count" *ngIf="hasActiveFilters">•</span>
+      </button>
+
+      <div class="filters-panel" [class.open]="showFiltersPanel">
+
+        <div class="filter-group">
+          <label class="filter-label">Catégorie</label>
+          <select class="filter-select" [(ngModel)]="selectedCategorie" (ngModelChange)="onCategorieChange()">
+            <option value="">Toutes les catégories</option>
+            <option *ngFor="let cat of categories" [value]="cat.nom">{{ cat.nom }}</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label class="filter-label">Marque</label>
+          <select class="filter-select" [(ngModel)]="selectedMarque" (ngModelChange)="onMarqueChange()">
+            <option value="">Toutes les marques</option>
+            <option *ngFor="let marque of marques" [value]="marque">{{ marque }}</option>
+          </select>
+        </div>
+
+        <div class="filter-group price-group">
+          <label class="filter-label">Prix (FCFA)</label>
+          <div class="price-range">
+            <input
+              type="number"
+              class="price-input"
+              placeholder="Min"
+              [(ngModel)]="prixMin"
+              (change)="applyPriceFilter()"
+              min="0"
+            />
+            <span class="price-sep">—</span>
+            <input
+              type="number"
+              class="price-input"
+              placeholder="Max"
+              [(ngModel)]="prixMax"
+              (change)="applyPriceFilter()"
+              min="0"
+            />
+          </div>
+        </div>
+
+        <div class="filter-group filter-checkbox-group">
+          <label class="filter-checkbox">
+            <input type="checkbox" [(ngModel)]="enPromo" (ngModelChange)="onPromoToggle()" />
+            <span>En promotion uniquement</span>
+          </label>
+        </div>
+
+        <button class="btn-reset-filters" *ngIf="hasActiveFilters" (click)="resetFilters()">
+          ✕ Réinitialiser
+        </button>
+      </div>
+
+      <div class="filter-group sort-group">
+        <label class="filter-label">Trier par</label>
+        <select class="filter-select" [(ngModel)]="selectedSort" (ngModelChange)="onSortChange()">
+          <option *ngFor="let opt of sortOptions" [value]="opt.value">{{ opt.label }}</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- ═══════════════ INFOS RÉSULTATS ═══════════════ -->
+    <div class="results-info" *ngIf="!loading && !error">
+      <span *ngIf="total > 0">{{ from }}–{{ to }} sur {{ total }} produit{{ total > 1 ? 's' : '' }}</span>
+      <span *ngIf="total === 0">Aucun produit trouvé</span>
+    </div>
+
+    <!-- ═══════════════ ÉTAT: CHARGEMENT ═══════════════ -->
+    <div class="state-panel" *ngIf="loading">
+      <div class="loading-spinner"></div>
+      <p>Chargement des produits...</p>
+    </div>
+
+    <!-- ═══════════════ ÉTAT: ERREUR ═══════════════ -->
+    <div class="state-panel error-state" *ngIf="!loading && error">
+      <p>{{ error }}</p>
+      <button class="cta-button" (click)="loadProduits()">Réessayer</button>
+    </div>
+
+    <!-- ═══════════════ ÉTAT: VIDE ═══════════════ -->
+    <div class="state-panel empty-state" *ngIf="!loading && !error && produits.length === 0">
+      <p>Aucun produit ne correspond à votre recherche.</p>
+      <button class="cta-button" (click)="resetFilters()">Réinitialiser les filtres</button>
+    </div>
+
+    <!-- ═══════════════ GRILLE DE PRODUITS ═══════════════ -->
+    <div class="products-grid" *ngIf="!loading && !error && produits.length > 0">
+      <div class="product-card" *ngFor="let produit of produits; trackBy: trackByProduitId">
+
+        <span class="badge-sale" *ngIf="getDiscountPercent(produit) > 0">
+          -{{ getDiscountPercent(produit) }}%
+        </span>
+
+        <div class="product-actions">
+          <button
+            class="action-btn"
+            [class.active]="isInWishlist(produit)"
+            (click)="toggleWishlist(produit, $event)"
+          >
+            <span class="icon">{{ isInWishlist(produit) ? '♥' : '♡' }}</span>
+            <span class="tooltip">{{ isInWishlist(produit) ? 'Retirer des favoris' : 'Ajouter aux favoris' }}</span>
+          </button>
+          <button class="action-btn" (click)="openQuickView(produit)">
+            <span class="icon">👁</span>
+            <span class="tooltip">Aperçu rapide</span>
+          </button>
+        </div>
+
+        <div class="product-image" (click)="openQuickView(produit)">
+          <img [src]="getMainImage(produit)" [alt]="produit.nom" />
+          <div class="out-of-stock-overlay" *ngIf="isOutOfStock(produit)">
+            <span>Rupture de stock</span>
+          </div>
+        </div>
+
+        <h3 class="product-name" (click)="openQuickView(produit)">{{ produit.nom }}</h3>
+
+        <div class="product-rating">
+          <span *ngFor="let star of getStars(produit.note)">{{ star ? '★' : '☆' }}</span>
+        </div>
+
+        <div class="product-price">
+          <ng-container *ngIf="produit.prixPromo && produit.prixPromo < produit.prix; else prixNormal">
+            <span class="price-old">{{ produit.prix | number:'1.0-0' }} FCFA</span>
+            <span class="price-new">{{ produit.prixPromo | number:'1.0-0' }} FCFA</span>
+          </ng-container>
+          <ng-template #prixNormal>
+            <span>{{ produit.prix | number:'1.0-0' }} FCFA</span>
+          </ng-template>
+        </div>
+
+        <span class="low-stock-badge" *ngIf="isLowStock(produit)">
+          Plus que {{ produit.stock }} en stock
+        </span>
+
+        <button
+          class="add-to-cart-btn"
+          [disabled]="isOutOfStock(produit) || isAddingToCart(produit)"
+          (click)="addToCart(produit)"
+        >
+          <span class="cart-icon">🛒</span>
+          <span class="btn-text">
+            {{ isOutOfStock(produit) ? 'Indisponible' : (isAddingToCart(produit) ? 'Ajout...' : 'Ajouter au panier') }}
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ═══════════════ PAGINATION ═══════════════ -->
+    <div class="pagination" *ngIf="!loading && !error && lastPage > 1">
+      <button class="page-btn" [disabled]="currentPage === 1" (click)="goToPage(currentPage - 1)">‹</button>
+
+      <button
+        class="page-btn"
+        *ngIf="pageNumbers[0] > 1"
+        (click)="goToPage(1)"
+      >1</button>
+      <span class="page-ellipsis" *ngIf="pageNumbers[0] > 2">…</span>
+
+      <button
+        class="page-btn"
+        *ngFor="let page of pageNumbers"
+        [class.active]="page === currentPage"
+        (click)="goToPage(page)"
+      >{{ page }}</button>
+
+      <span class="page-ellipsis" *ngIf="pageNumbers[pageNumbers.length - 1] < lastPage - 1">…</span>
+      <button
+        class="page-btn"
+        *ngIf="pageNumbers[pageNumbers.length - 1] < lastPage"
+        (click)="goToPage(lastPage)"
+      >{{ lastPage }}</button>
+
+      <button class="page-btn" [disabled]="currentPage === lastPage" (click)="goToPage(currentPage + 1)">›</button>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ TOAST AJOUT PANIER ═══════════════ -->
+<div class="cart-toast" *ngIf="cartToast">{{ cartToast }}</div>
+
+<!-- ═══════════════ MODAL APERÇU RAPIDE ═══════════════ -->
+<div class="modal-overlay" *ngIf="showModal && selectedProduit" (click)="closeModal()">
+  <div class="modal-content" (click)="$event.stopPropagation()">
+    <button class="modal-close" (click)="closeModal()">×</button>
+
+    <div class="modal-body">
+      <!-- Galerie -->
+      <div class="modal-gallery">
+        <span class="modal-badge-sale" *ngIf="getDiscountPercent(selectedProduit) > 0">
+          -{{ getDiscountPercent(selectedProduit) }}%
+        </span>
+        <div class="main-image">
+          <img [src]="getMainImage(selectedProduit, activeImageIndex)" [alt]="selectedProduit.nom" />
+        </div>
+        <div class="modal-thumbnails" *ngIf="selectedProduit.images && selectedProduit.images.length > 1">
+          <button
+            class="thumbnail"
+            *ngFor="let img of selectedProduit.images; let i = index"
+            [class.active]="i === activeImageIndex"
+            (click)="setActiveImage(i)"
+          >
+            <img [src]="img.chemin" [alt]="img.altText" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Infos -->
+      <div class="modal-info">
+        <div>
+          <span class="category-tag" *ngIf="selectedProduit.categorie">{{ selectedProduit.categorie.nom }}</span>
+          <h2 class="modal-title">{{ selectedProduit.nom }}</h2>
+        </div>
+
+        <div class="modal-rating">
+          <span class="stars">
+            <span *ngFor="let star of getStars(selectedProduit.note)">{{ star ? '★' : '☆' }}</span>
+          </span>
+          <span class="rating-text">{{ selectedProduit.note }} / 5</span>
+        </div>
+
+        <div class="modal-price">
+          <ng-container *ngIf="selectedProduit.prixPromo && selectedProduit.prixPromo < selectedProduit.prix; else modalPrixNormal">
+            <span class="modal-price-old">{{ selectedProduit.prix | number:'1.0-0' }} FCFA</span>
+            <span class="modal-price-current discounted">{{ selectedProduit.prixPromo | number:'1.0-0' }} FCFA</span>
+            <span class="savings">Économisez {{ getDiscountPercent(selectedProduit) }}%</span>
+          </ng-container>
+          <ng-template #modalPrixNormal>
+            <span class="modal-price-current">{{ selectedProduit.prix | number:'1.0-0' }} FCFA</span>
+          </ng-template>
+        </div>
+
+        <p class="modal-description">{{ selectedProduit.description || 'Aucune description disponible pour ce produit.' }}</p>
+
+        <div class="availability">
+          <span class="availability-badge in-stock" *ngIf="!isOutOfStock(selectedProduit)">
+            <span class="dot">●</span> En stock
+          </span>
+          <span class="availability-badge out-stock" *ngIf="isOutOfStock(selectedProduit)">
+            <span class="dot">●</span> Rupture de stock
+          </span>
+          <span class="sku" *ngIf="selectedProduit.id">Réf. #{{ selectedProduit.id }}</span>
+        </div>
+
+        <div class="modal-actions">
+          <div class="quantity-selector" *ngIf="!isOutOfStock(selectedProduit)">
+            <button class="qty-btn" (click)="decrementQty()" [disabled]="modalQuantity <= 1">−</button>
+            <input class="qty-input" type="text" [value]="modalQuantity" readonly />
+            <button class="qty-btn" (click)="incrementQty()" [disabled]="modalQuantity >= selectedProduit.stock">+</button>
+          </div>
+
+          <button
+            class="modal-add-cart-btn"
+            [disabled]="isOutOfStock(selectedProduit)"
+            (click)="addToCart(selectedProduit, modalQuantity)"
+          >
+            🛒 {{ isOutOfStock(selectedProduit) ? 'Indisponible' : 'Ajouter au panier' }}
+          </button>
+
+          <button
+            class="modal-wishlist-btn"
+            [class.active]="isInWishlist(selectedProduit)"
+            (click)="toggleWishlist(selectedProduit)"
+          >
+            {{ isInWishlist(selectedProduit) ? '♥' : '♡' }}
+          </button>
+        </div>
+
+        <div class="modal-extra-info">
+          <div class="info-item"><span class="info-icon">🚚</span> Livraison sous 24-72h</div>
+          <div class="info-item"><span class="info-icon">↩️</span> Retour gratuit sous 14 jours</div>
+          <div class="info-item"><span class="info-icon">🔒</span> Paiement 100% sécurisé</div>
+        </div>
+
+        <div class="modal-footer">
+          <span class="category-tag" *ngIf="selectedProduit.marque">
+            Marque : <span class="tag">{{ selectedProduit.marque }}</span>
+          </span>
+          <div class="share-buttons">
+            <span class="share-label">Partager :</span>
+            <button class="share-btn">f</button>
+            <button class="share-btn">𝕏</button>
+            <button class="share-btn">in</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

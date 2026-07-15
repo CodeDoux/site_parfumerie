@@ -2,6 +2,12 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
+import { PanierService } from '../../services/panier.service';
+import { ProduitService } from '../../services/produit.service';
+import { PromotionService } from '../../services/promotion.service';
+import { ProduitPanier } from '../../models/produit-panier';
+import { Subscription } from 'rxjs';
+import { Produit } from '../../models/produit';
 
 interface Product {
   id: number;
@@ -34,66 +40,40 @@ export class PanierComponent implements OnInit {
   isMobileMenuOpen = false;
 
   // Cart items
-  cartItems: CartItem[] = [];
+  cartItems: ProduitPanier[] = [];
 
   // Coupon
   couponCode = '';
   appliedCoupon = '';
   discountAmount = 0;
 
+  discount         = 0;
+
   // Shipping
   selectedShipping = 'free';
   shippingCost = 0;
 
-  constructor(private router: Router) { }
+   constructor(
+    private router:           Router,
+    private panierService:    PanierService,
+    private produitService:   ProduitService,
+    private promotionService: PromotionService
+  ) {}
+
+    private subscription = new Subscription();
+
 
   ngOnInit(): void {
-    this.loadCartItems();
+     this.cartItems = this.panierService.getProduits();
+    this.subscription.add(
+      this.panierService.getNombreProduits().subscribe(() => {
+        this.cartItems = this.panierService.getProduits();
+      })
+    );
   }
 
-  // Charger les items du panier (simulation)
-  loadCartItems(): void {
-    // Simulation de données - À remplacer par un service réel
-    this.cartItems = [
-      {
-        product: {
-          id: 1,
-          name: 'SPICEBOMB VIKTOR&ROLF',
-          price: 340.00,
-          oldPrice: 400.00,
-          discount: 15,
-          image: 'produit4.jpg',
-          category: 'men',
-          rating: true
-        },
-        quantity: 2
-      },
-      {
-        product: {
-          id: 2,
-          name: 'Bright Crystal',
-          price: 235.00,
-          image: 'produit5.jpg',
-          category: 'women',
-          rating: true
-        },
-        quantity: 1
-      },
-      {
-        product: {
-          id: 5,
-          name: 'Flowerbomb',
-          price: 400.00,
-          oldPrice: 500.00,
-          discount: 20,
-          image: 'produit6.jpg',
-          category: 'women'
-        },
-        quantity: 1
-      }
-    ];
-  }
 
+  
   // Toggle mobile menu
   toggleMobileMenu(): void {
     this.isMobileMenuOpen = !this.isMobileMenuOpen;
@@ -101,70 +81,72 @@ export class PanierComponent implements OnInit {
 
   // Obtenir le nombre total d'items
   getTotalItems(): number {
-    return this.cartItems.reduce((total, item) => total + item.quantity, 0);
+    return this.cartItems.reduce((total, item) => total + item.quantite, 0);
+  }
+
+   formatPrix(montant: number | string): string {
+    if (!montant) return '0 Fr';
+    const nombre = typeof montant === 'string' ? parseFloat(montant) : montant;
+    if (isNaN(nombre)) return '0 Fr';
+    return nombre.toLocaleString('fr-FR', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }) + ' Fr';
   }
 
   // Obtenir le total d'un item
-  getItemTotal(item: CartItem): number {
-    return item.product.price * item.quantity;
+   getItemTotal(item: ProduitPanier): string {
+    let prix = 0;
+    if (item.type === 'PRODUIT' && item.produit) {
+      prix = Number(item.produit.prixPromo ?? item.produit.prix) * item.quantite;
+    } 
+    return this.formatPrix(prix);
   }
 
   // Obtenir le sous-total
-  getSubtotal(): number {
-    return this.cartItems.reduce((total, item) => {
-      return total + (item.product.price * item.quantity);
-    }, 0);
+ get subtotal(): number {
+    return this.panierService.getTotal();
   }
 
   // Obtenir la taxe (10%)
   getTax(): number {
-    const subtotal = this.getSubtotal();
+    const subtotal = this.subtotal;
     const afterDiscount = subtotal - this.discountAmount;
     return afterDiscount * 0.10;
   }
 
+  get shipping(): number {
+    return this.subtotal >= 50000 ? 0 : 2000;
+  }
+
   // Obtenir le total final
   getTotal(): number {
-    const subtotal = this.getSubtotal();
-    const tax = this.getTax();
-    return subtotal - this.discountAmount + this.shippingCost + tax;
+    return this.subtotal+ this.shipping - this.discount;
   }
 
   // Augmenter la quantité
-  increaseQuantity(item: CartItem): void {
-    if (item.quantity < 10) {
-      item.quantity++;
-      this.saveCart();
-    }
+ increaseQuantity(item: ProduitPanier): void {
+    this.panierService.modifierQuantite(item, item.quantite + 1);
   }
 
   // Diminuer la quantité
-  decreaseQuantity(item: CartItem): void {
-    if (item.quantity > 1) {
-      item.quantity--;
-      this.saveCart();
+ decreaseQuantity(item: ProduitPanier): void {
+    if (item.quantite <= 1) {
+      this.removeItem(item);
+    } else {
+      this.panierService.modifierQuantite(item, item.quantite - 1);
     }
   }
 
   // Mettre à jour la quantité manuellement
-  updateQuantity(item: CartItem): void {
-    if (item.quantity < 1) {
-      item.quantity = 1;
-    } else if (item.quantity > 10) {
-      item.quantity = 10;
-    }
-    this.saveCart();
+ updateQuantity(item: ProduitPanier, quantite: number): void {
+    const q = Math.max(1, Number(quantite));
+    this.panierService.modifierQuantite(item, q);
   }
 
   // Supprimer un item
-  removeItem(item: CartItem): void {
-    const index = this.cartItems.indexOf(item);
-    if (index > -1) {
-      if (confirm(`Remove ${item.product.name} from cart?`)) {
-        this.cartItems.splice(index, 1);
-        this.saveCart();
-      }
-    }
+  removeItem(item: ProduitPanier): void {
+    this.panierService.retirerItem(item);
   }
 
   // Appliquer un coupon
@@ -185,7 +167,7 @@ export class PanierComponent implements OnInit {
     };
 
     if (coupons[code]) {
-      const subtotal = this.getSubtotal();
+      const subtotal = this.subtotal;
       this.discountAmount = subtotal * (coupons[code] / 100);
       this.appliedCoupon = code;
       alert(`Coupon ${code} applied! You saved $${this.discountAmount.toFixed(2)}`);
@@ -235,28 +217,12 @@ export class PanierComponent implements OnInit {
 
   // Procéder au checkout
   proceedToCheckout(): void {
-    if (this.cartItems.length === 0) {
-      alert('Your cart is empty');
-      return;
-    }
-
-    // Préparer les données de commande
-    const orderData = {
-      items: this.cartItems,
-      subtotal: this.getSubtotal(),
-      discount: this.discountAmount,
-      coupon: this.appliedCoupon,
-      shipping: this.shippingCost,
-      shippingMethod: this.selectedShipping,
-      tax: this.getTax(),
-      total: this.getTotal()
-    };
-
-    console.log('Proceeding to checkout with:', orderData);
-    
-    // Rediriger vers la page de checkout
-     this.router.navigate(['/valider-commande']);
-    
-    alert(`Proceeding to checkout\nTotal: $${this.getTotal().toFixed(2)}`);
+    this.router.navigate(['/home/validerCommande']);
   }
+
+
+  getReduction(product: Produit): number {
+      if (!product.prixPromo) return 0;
+      return Math.round((1 - product.prixPromo / product.prix) * 100);
+    }
 }

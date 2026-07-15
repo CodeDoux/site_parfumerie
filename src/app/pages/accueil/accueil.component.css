@@ -1049,6 +1049,92 @@
     color: #fff;
     border-color: #8B0000;
 }
+/* ─── Bouton WhatsApp flottant ─── */
+.whatsapp-btn {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    width: 56px;
+    height: 56px;
+    background: #25d366;
+    color: white;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.75rem;
+    text-decoration: none;
+    box-shadow: 0 4px 16px rgba(37, 211, 102, 0.5);
+    z-index: 999;
+    transition: transform 0.3s, box-shadow 0.3s, background 0.3s;
+}
+
+.whatsapp-btn:hover {
+    background: #128c7e;
+    transform: scale(1.1);
+    box-shadow: 0 6px 24px rgba(37, 211, 102, 0.6);
+}
+
+/* Pulse animé pour attirer l'attention */
+.whatsapp-btn::before {
+    content: '';
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: #25d366;
+    opacity: 0.4;
+    animation: whatsapp-pulse 2s ease-out infinite;
+    z-index: -1;
+}
+
+/* ══════════════════════════════════════════
+   RÉSEAUX SOCIAUX
+══════════════════════════════════════════ */
+
+.social-section { padding: 5rem 0; background: #666; position: relative; overflow: hidden; }
+
+.social-bg-circles { position: absolute; inset: 0; pointer-events: none; }
+.social-circle { position: absolute; border-radius: 50%; opacity: 0.06; background: white; }
+.sc-1 { width: 400px; height: 400px; top: -100px; right: -100px; }
+.sc-2 { width: 250px; height: 250px; bottom: -80px; left: 10%; }
+.sc-3 { width: 150px; height: 150px; top: 30%; right: 20%; }
+
+.social-inner { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 3rem; }
+.social-text { text-align: center; }
+
+.social-title { font-family: var(--font-display); font-size: 2.5rem; font-weight: 400; color: var(--white); margin-bottom: 0.75rem; }
+.social-subtitle { font-family: var(--font-body); font-size: 1.05rem; color: rgba(255,255,255,.9); max-width: 480px; margin: 0 auto; line-height: 1.6; }
+
+.social-links-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem; width: 100%; max-width: 900px; }
+
+.social-link-card {
+    display: flex; align-items: center; gap: 1rem;
+    padding: 1.25rem 1.5rem; border-radius: 1rem;
+    text-decoration: none;
+    border: 1.5px solid rgba(255,255,255,.25);
+    background: rgba(255,255,255,.15);
+    backdrop-filter: blur(6px);
+    transition: all 0.3s ease; color: var(--white); overflow: hidden;
+}
+
+.social-link-card:hover { transform: translateY(-4px); background: rgba(255,255,255,.25); border-color: rgba(255,255,255,.5); box-shadow: 0 12px 30px rgba(0,0,0,.1); }
+
+.social-link-icon { flex-shrink: 0; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.2); display: flex; align-items: center; justify-content: center; transition: background 0.3s; }
+.social-link-card:hover .social-link-icon { background: rgba(255,255,255,.35); }
+.social-link-info { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.social-link-name { font-family: var(--font-body); font-size: 1rem; font-weight: 600; color: var(--white); }
+.social-link-handle { font-family: var(--font-body); font-size: 0.85rem; color: rgba(255,255,255,.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.social-link-arrow { font-size: 1.2rem; color: rgba(255,255,255,.5); transition: color 0.3s, transform 0.3s; flex-shrink: 0; }
+.social-link-card:hover .social-link-arrow { color: var(--white); transform: translateX(4px); }
+
+
+@keyframes whatsapp-pulse {
+    0%   { transform: scale(1);   opacity: 0.4; }
+    70%  { transform: scale(1.5); opacity: 0;   }
+    100% { transform: scale(1.5); opacity: 0;   }
+}
+
 
 /* Responsive Design */
 @media (max-width: 1024px) {
